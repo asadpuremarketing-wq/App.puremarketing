@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MeetingsPanel, { ScheduleMeetingButton } from "@/components/meetings/MeetingsPanel";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { customerFullName } from "@/lib/customers";
@@ -74,6 +75,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
           >
             View Client
           </Link>
+          <ScheduleMeetingButton query={`leadId=${lead.id}`} />
           <Link
             href={`/leads/${lead.id}/edit`}
             className="inline-flex items-center gap-2 rounded-lg bg-ink-950 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-ink-800"
@@ -102,6 +104,8 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
           <span className="text-sm font-semibold text-green-700">View Project →</span>
         </Link>
       )}
+
+      <MeetingsPanel customerId={customer.id} scheduleQuery={`leadId=${lead.id}`} />
 
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         <section className="rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm">

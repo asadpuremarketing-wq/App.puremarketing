@@ -8,17 +8,25 @@ import { serializePricingRate } from "@/lib/pricing";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusiness } from "@/lib/businesses";
 import FinanceSettingsForm from "@/components/settings/FinanceSettingsForm";
+import MeetingsSettings from "@/components/settings/MeetingsSettings";
+import { googleStatus, isGoogleConfigured } from "@/lib/meetings/google";
+import { isMailConfigured, mailFromAddress } from "@/lib/meetings/mailer";
+import { listBusinesses } from "@/lib/businesses";
 import { isOwner } from "@/lib/banking/access";
 import { HISTORY_OPTIONS } from "@/lib/banking/config";
 import { getFinanceSettings, serializeFinanceSettings } from "@/lib/banking/settings";
 
-export default async function SettingsPage() {
+type SearchParams = Promise<{ google?: string }>;
+
+export default async function SettingsPage({ searchParams }: { searchParams: SearchParams }) {
+  const { google: googleResult } = await searchParams;
   const session = await auth();
   const user = session?.user;
   const canEditBusiness = user?.role === "OWNER" || user?.role === "ADMIN";
   const activeBusiness = await getActiveBusiness();
   const owner = await isOwner();
   const financeSettings = owner ? serializeFinanceSettings(await getFinanceSettings()) : null;
+  const [google, allBusinesses] = owner ? await Promise.all([googleStatus(), listBusinesses()]) : [null, []];
 
   return (
     <div>
@@ -58,6 +66,21 @@ export default async function SettingsPage() {
           <h2 className="mb-5 text-base font-bold text-ink-900">Change Password</h2>
           <ChangePasswordForm />
         </div>
+
+        {owner && (
+          <div id="meetings" className="scroll-mt-24 rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm lg:col-span-2">
+            <h2 className="mb-1 text-base font-bold text-ink-900">Meetings &amp; email</h2>
+            <p className="mb-5 text-sm text-ink-900/60">How meetings get Google Meet links and how invitations are sent. Only you can see this.</p>
+            <MeetingsSettings
+              googleConfigured={isGoogleConfigured()}
+              googleEmail={google?.email ?? null}
+              mailConfigured={isMailConfigured()}
+              fromAddress={mailFromAddress()}
+              businesses={allBusinesses.map((b) => ({ id: b.id, name: b.name }))}
+              googleResult={googleResult}
+            />
+          </div>
+        )}
 
         {financeSettings && (
           <div className="rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm lg:col-span-2">

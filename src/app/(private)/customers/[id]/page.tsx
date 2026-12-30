@@ -7,6 +7,7 @@ import { STATUS_LABELS as LEAD_STATUS_LABELS, STATUS_STYLES as LEAD_STATUS_STYLE
 import { STATUS_LABELS as JOB_STATUS_LABELS, STATUS_STYLES as JOB_STATUS_STYLES } from "@/lib/jobs";
 import { INVOICE_STATUS_LABELS, INVOICE_STATUS_STYLES } from "@/lib/invoices";
 import QuickActions from "@/components/customers/QuickActions";
+import MeetingsPanel, { ScheduleMeetingButton } from "@/components/meetings/MeetingsPanel";
 import DeleteCustomerButton from "@/components/customers/DeleteCustomerButton";
 
 type Params = Promise<{ id: string }>;
@@ -75,6 +76,7 @@ export default async function CustomerProfilePage({ params }: { params: Params }
             email={customer.email}
             size="md"
           />
+          <ScheduleMeetingButton query={`customerId=${customer.id}`} />
           <Link
             href={`/customers/${customer.id}/edit`}
             className="inline-flex items-center gap-2 rounded-lg bg-brand-electric px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-electric-light"
@@ -160,6 +162,8 @@ export default async function CustomerProfilePage({ params }: { params: Params }
           )}
         </section>
       </div>
+
+      <MeetingsPanel customerId={customer.id} scheduleQuery={`customerId=${customer.id}`} />
 
       <section className="mt-6 rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScheduleMeetingButton } from "@/components/meetings/MeetingsPanel";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -124,6 +125,7 @@ export default async function JobDetailPage({ params }: { params: Params }) {
             View Invoice
           </Link>
         )}
+        <ScheduleMeetingButton query={`jobId=${job.id}`} />
         <Link
           href={`/jobs/${job.id}/edit`}
           className="inline-flex items-center gap-2 rounded-lg bg-brand-electric px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-electric-light"

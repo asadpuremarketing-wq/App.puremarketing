@@ -49,6 +49,7 @@ model Business {
   serviceIntervals  ServiceReminderInterval[]
   bankAccounts      BankAccount[]
   bankTransactions  BankTransaction[]
+  meetings          Meeting[]
   settings          BusinessSettings?
 
   @@map("businesses")
@@ -87,6 +88,7 @@ model Customer {
   jobs     Job[]
   invoices Invoice[]
   payments Payment[]
+  meetings Meeting[]
 
   @@index([phone])
   @@index([email])
@@ -124,7 +126,8 @@ model Lead {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  job Job?
+  job      Job?
+  meetings Meeting[]
 
   @@index([customerId])
   @@index([status])
@@ -181,7 +184,8 @@ model Job {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  invoice Invoice?
+  invoice  Invoice?
+  meetings Meeting[]
 
   @@index([customerId])
   @@index([status])
@@ -606,4 +610,69 @@ model BankWebhookEvent {
 
   @@index([receivedAt])
   @@map("bank_webhook_events")
+}
+
+// ---------------------------------------------------------------------------
+// Meetings: video calls with leads/clients. Each gets a Google Meet link
+// (through the connected Google account) and a branded invitation emailed
+// from the business mailbox, plus an automatic reminder the day before.
+// ---------------------------------------------------------------------------
+
+enum MeetingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model Meeting {
+  id              String        @id @default(cuid())
+  businessId      String        @map("business_id")
+  business        Business      @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  customerId      String?       @map("customer_id")
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  leadId          String?       @map("lead_id")
+  lead            Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  jobId           String?       @map("job_id")
+  job             Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  title           String
+  agenda          String?       // shown to the guest in the email
+  privateNotes    String?       @map("private_notes") // never emailed
+  startAt         DateTime      @map("start_at")
+  durationMinutes Int           @default(30) @map("duration_minutes")
+  timeZone        String        @default("America/Toronto") @map("time_zone")
+
+  guestName       String        @map("guest_name")
+  guestEmail      String        @map("guest_email")
+  guestPhone      String?       @map("guest_phone")
+
+  meetUrl         String?       @map("meet_url")
+  googleEventId   String?       @map("google_event_id")
+  status          MeetingStatus @default(SCHEDULED)
+  sequence        Int           @default(0) // bumps on reschedule so calendars update
+  inviteSentAt    DateTime?     @map("invite_sent_at")
+  reminderSentAt  DateTime?     @map("reminder_sent_at")
+  lastEmailError  String?       @map("last_email_error")
+  createdById     String?       @map("created_by_id")
+
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@index([startAt])
+  @@index([status, startAt])
+  @@index([customerId])
+  @@map("meetings")
+}
+
+// The Google account used to create Meet links (single row, id "default").
+// Only an encrypted refresh token is stored.
+model GoogleConnection {
+  id              String   @id @default("default")
+  email           String
+  refreshTokenEnc String   @map("refresh_token_enc")
+  scope           String
+  connectedAt     DateTime @default(now()) @map("connected_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("google_connections")
 }

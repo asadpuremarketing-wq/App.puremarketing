@@ -10,6 +10,7 @@ const TITLES: { prefix: string; label: string }[] = [
   { prefix: "/leads", label: "Leads" },
   { prefix: "/jobs", label: "Projects" },
   { prefix: "/calendar", label: "Calendar" },
+  { prefix: "/meetings", label: "Meetings" },
   { prefix: "/invoices", label: "Invoices" },
   { prefix: "/expenses", label: "Expenses" },
   { prefix: "/marketing", label: "Marketing" },
