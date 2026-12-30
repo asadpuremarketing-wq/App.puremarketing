@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import PasswordInput from "@/components/PasswordInput";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 
@@ -59,9 +60,9 @@ export default function LoginForm() {
         <label htmlFor="password" className="text-sm font-semibold text-white">
           Password
         </label>
-        <input
+        <PasswordInput
+          tone="dark"
           id="password"
-          type="password"
           required
           autoComplete="current-password"
           value={password}

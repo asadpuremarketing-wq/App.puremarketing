@@ -10,5 +10,5 @@ export const proxy = NextAuth(authConfig).auth;
 export const config = {
   // API routes are excluded entirely — they each verify the session
   // themselves via auth() and return proper 401 JSON, not a redirect.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

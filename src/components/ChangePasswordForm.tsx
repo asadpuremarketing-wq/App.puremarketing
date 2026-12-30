@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import PasswordInput from "@/components/PasswordInput";
 
 type Status = "idle" | "submitting" | "success" | "error";
 
@@ -49,9 +50,9 @@ export default function ChangePasswordForm() {
         <label htmlFor="currentPassword" className="text-sm font-semibold text-ink-900">
           Current Password
         </label>
-        <input
+        <PasswordInput
+          tone="light"
           id="currentPassword"
-          type="password"
           required
           autoComplete="current-password"
           value={currentPassword}
@@ -64,9 +65,9 @@ export default function ChangePasswordForm() {
         <label htmlFor="newPassword" className="text-sm font-semibold text-ink-900">
           New Password
         </label>
-        <input
+        <PasswordInput
+          tone="light"
           id="newPassword"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"
@@ -80,9 +81,9 @@ export default function ChangePasswordForm() {
         <label htmlFor="confirmPassword" className="text-sm font-semibold text-ink-900">
           Confirm New Password
         </label>
-        <input
+        <PasswordInput
+          tone="light"
           id="confirmPassword"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"
