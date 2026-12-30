@@ -57,7 +57,7 @@ export default function Sidebar({ isOwner = false }: { isOwner?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const NavList = (
-    <nav className="flex flex-1 flex-col gap-1 px-3">
+    <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent]">
       {navItems.filter((item) => isOwner || !item.ownerOnly).map((item) => {
         const active = pathname === item.href || pathname?.startsWith(item.href + "/");
         return (
@@ -127,7 +127,7 @@ export default function Sidebar({ isOwner = false }: { isOwner?: boolean }) {
 
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-white/10 bg-ink-950 py-6 md:flex">
-        <div className="mb-8 px-5">
+        <div className="mb-6 shrink-0 px-5">
           <Image src="/logo.png" alt="Pure Marketing" width={352} height={125} priority className="h-12 w-auto object-contain" />
         </div>
         {NavList}
