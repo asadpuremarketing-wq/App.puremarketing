@@ -104,7 +104,7 @@ async function BusinessScopedSettings({
       <div className="rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm lg:col-span-2">
         <h2 className="mb-1 text-base font-bold text-ink-900">Service Reminder Intervals</h2>
         <p className="mb-5 text-sm text-ink-900/60">
-          How often (in months) each service should be repeated — drives the &quot;Customers Due for
+          How often (in months) each service should be repeated — drives the &quot;Clients Due for
           Service&quot; list on the Dashboard.
         </p>
         <ServiceIntervalsForm intervals={serviceIntervals} readOnly={!canEditBusiness} />

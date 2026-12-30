@@ -28,7 +28,7 @@ export default async function EditJobPage({ params }: { params: Params }) {
   return (
     <div className="mx-auto max-w-3xl">
       <Link href={`/jobs/${job.id}`} className="text-sm font-medium text-ink-900/50 hover:text-ink-900">
-        ← Back to Job {job.jobNumber}
+        ← Back to Project {job.jobNumber}
       </Link>
       <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-ink-900">Edit Project</h1>
       <p className="mt-1 text-sm text-ink-900/60">

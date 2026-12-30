@@ -8,7 +8,6 @@ import { PROVINCES } from "@/lib/customers";
 import { STATUS_LABELS } from "@/lib/jobs";
 import CustomerPicker from "@/components/leads/CustomerPicker";
 import type { Customer, JobStatus } from "@prisma/client";
-import type { DayForecast } from "@/lib/weather";
 import { estimateJobValue, type PricingRateDTO } from "@/lib/pricing";
 
 type JobFormValues = {
@@ -93,7 +92,6 @@ export default function JobForm({ mode, initialValues, lockCustomer, services, p
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [duplicateJobId, setDuplicateJobId] = useState<string | null>(null);
-  const [weatherByDate, setWeatherByDate] = useState<Map<string, DayForecast>>(new Map());
 
   // Pricing auto-fill: once the user has typed their own Quoted Price, stop
   // overwriting it when they change the service/tier/quantity — "customize"
@@ -123,16 +121,6 @@ export default function JobForm({ mode, initialValues, lockCustomer, services, p
     setValues((v) => ({ ...v, quotedPrice: String(suggestedPrice) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggestedPrice]);
-
-  useEffect(() => {
-    fetch("/api/weather?days=16")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.forecast) return;
-        setWeatherByDate(new Map((data.forecast as DayForecast[]).map((d) => [d.date, d])));
-      })
-      .catch(() => {});
-  }, []);
 
   function update<K extends keyof JobFormValues>(key: K, value: JobFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -397,19 +385,6 @@ export default function JobForm({ mode, initialValues, lockCustomer, services, p
               onChange={(e) => update("scheduledDate", e.target.value)}
               className={inputClasses}
             />
-            {(() => {
-              const forecast = weatherByDate.get(values.scheduledDate);
-              if (!forecast || forecast.verdict === "GOOD") return null;
-              const isBad = forecast.verdict === "BAD";
-              return (
-                <p
-                  className={`mt-1 text-xs font-semibold ${isBad ? "text-red-700" : "text-amber-700"}`}
-                >
-                  {isBad ? "⚠ Not safe to work outside: " : "⚠ Caution: "}
-                  {forecast.reasons.join(", ") || forecast.conditionLabel}
-                </p>
-              );
-            })()}
           </div>
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-semibold text-ink-900">

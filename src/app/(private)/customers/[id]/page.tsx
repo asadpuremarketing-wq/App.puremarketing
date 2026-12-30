@@ -64,7 +64,7 @@ export default async function CustomerProfilePage({ params }: { params: Params }
             </span>
           </div>
           <p className="mt-1 text-sm text-ink-900/50">
-            Customer since {formatDate(customer.createdAt)}
+            Client since {formatDate(customer.createdAt)}
           </p>
         </div>
 
@@ -212,7 +212,7 @@ export default async function CustomerProfilePage({ params }: { params: Params }
       <section className="mt-6 rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wide text-ink-900/50">
-            Jobs ({jobs.length})
+            Projects ({jobs.length})
           </h2>
           <Link
             href={`/jobs/new?customerId=${customer.id}`}

@@ -157,10 +157,10 @@ export default function MarketingView({
         <div className="mb-4">
           <h2 className="text-base font-bold text-ink-900">Source Performance</h2>
           <p className="mt-0.5 text-xs text-ink-900/50">
-            Cost Per Job = your logged ad spend ÷ jobs actually booked from that source — every job counts here,
+            Cost Per Project = your logged ad spend ÷ projects actually booked from that source. Every project counts here,
             whether or not it started as a tracked lead. Revenue is cash actually collected; Expected Revenue is
-            the quoted/final price on this source&apos;s jobs that are booked or in progress but not yet completed —
-            it moves into Revenue automatically as those jobs get invoiced and paid.
+            the quoted/final price on this source&apos;s projects that are booked or in progress but not yet completed —
+            it moves into Revenue automatically as those projects get invoiced and paid.
           </p>
         </div>
         {performance.length === 0 ? (
