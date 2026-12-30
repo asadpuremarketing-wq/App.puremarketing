@@ -1,0 +1,409 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  EMPLOYEE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(EMPLOYEE)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+// A brand/company run through this same app (Pure Marketing, Northshot
+// Media). Users are shared across every business — one
+// login manages all of them — but Customers, Expenses, Marketing Spend,
+// Pricing Rates, Service Reminder Intervals, and Business Settings are
+// each scoped to exactly one Business, so revenue/stats never mix between
+// brands. Jobs/Leads/Invoices/Payments aren't tagged directly — they
+// belong to a Customer, which is already business-scoped, so that's where
+// their business comes from.
+model Business {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  customers         Customer[]
+  expenses          Expense[]
+  marketingSpend    MarketingSpend[]
+  pricingRates      PricingRate[]
+  serviceIntervals  ServiceReminderInterval[]
+  settings          BusinessSettings?
+
+  @@map("businesses")
+}
+
+enum CustomerStatus {
+  LEAD
+  ACTIVE_CUSTOMER
+  PAST_CUSTOMER
+  DO_NOT_CONTACT
+}
+
+model Customer {
+  id             String         @id @default(cuid())
+  businessId     String         @map("business_id")
+  business       Business       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  firstName      String         @map("first_name")
+  lastName       String         @map("last_name")
+  phone          String?
+  email          String?
+  streetAddress  String?        @map("street_address")
+  city           String?
+  province       String         @default("Ontario")
+  postalCode     String?        @map("postal_code")
+  notes          String?
+  status         CustomerStatus @default(LEAD)
+
+  emailMarketingConsent Boolean @default(false) @map("email_marketing_consent")
+  smsMarketingConsent   Boolean @default(false) @map("sms_marketing_consent")
+  doNotContact          Boolean @default(false) @map("do_not_contact")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  leads    Lead[]
+  jobs     Job[]
+  invoices Invoice[]
+  payments Payment[]
+
+  @@index([phone])
+  @@index([email])
+  @@index([lastName, firstName])
+  @@index([businessId])
+  @@map("customers")
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUOTE_NEEDED
+  QUOTE_SENT
+  FOLLOW_UP
+  BOOKED
+  LOST
+  NO_RESPONSE
+}
+
+model Lead {
+  id               String     @id @default(cuid())
+  customerId       String     @map("customer_id")
+  customer         Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  serviceRequested String     @map("service_requested")
+  // Lead source is a plain string (validated against a curated list in
+  // app code, see src/lib/leads.ts) rather than a DB enum, so new sources
+  // can be added later without a migration.
+  leadSource       String     @map("lead_source")
+  estimatedValue   Decimal?   @map("estimated_value") @db.Decimal(10, 2)
+  status           LeadStatus @default(NEW)
+  dateReceived     DateTime   @default(now()) @map("date_received")
+  followUpDate     DateTime?  @map("follow_up_date")
+  notes            String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  job Job?
+
+  @@index([customerId])
+  @@index([status])
+  @@index([followUpDate])
+  @@map("leads")
+}
+
+enum JobStatus {
+  BOOKED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+model Job {
+  id         String   @id @default(cuid())
+  jobNumber  String   @unique @map("job_number")
+
+  customerId String   @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  // A lead can be converted into at most one job — the @unique constraint
+  // is the DB-level backstop for "no duplicate job from the same lead",
+  // enforced primarily at the application layer in /api/leads/[id]/book.
+  leadId String? @unique @map("lead_id")
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  service          String
+  // Where this job's customer came from — copied from the lead's source
+  // when converted from a lead, or picked manually when a job is created
+  // directly (not every job goes through the Leads module). Kept as a
+  // plain string, not a relation, so source attribution never depends on
+  // a Lead record existing — that's what makes per-source revenue/CAC
+  // reporting in src/lib/marketing.ts accurate for every job, not just
+  // lead-converted ones.
+  bookingSource    String?   @map("booking_source")
+  serviceAddress   String?   @map("service_address")
+  city             String?
+  province         String    @default("Ontario")
+  postalCode       String?   @map("postal_code")
+  scheduledDate    DateTime  @map("scheduled_date")
+  startTime        String?   @map("start_time")
+  endTime          String?   @map("end_time")
+  estimatedDuration String?  @map("estimated_duration")
+  actualDuration   String?   @map("actual_duration")
+  travelTime       String?   @map("travel_time")
+  quotedPrice      Decimal?  @map("quoted_price") @db.Decimal(10, 2)
+  finalPrice       Decimal?  @map("final_price") @db.Decimal(10, 2)
+  status           JobStatus @default(BOOKED)
+  notes            String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  invoice Invoice?
+
+  @@index([customerId])
+  @@index([status])
+  @@index([scheduledDate])
+  @@map("jobs")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  E_TRANSFER
+  CREDIT_CARD
+  DEBIT
+  CHEQUE
+  OTHER
+}
+
+enum ExpenseCategory {
+  META_ADS
+  GOOGLE_ADS
+  LINKEDIN_ADS
+  TIKTOK_ADS
+  SOFTWARE
+  AI_TOOLS
+  HOSTING
+  CAMERA_GEAR
+  EQUIPMENT
+  STOCK_MEDIA
+  CONTRACTORS
+  PAYROLL
+  TRAVEL
+  GAS
+  VEHICLE
+  MEALS
+  OFFICE
+  PRINTING
+  PROFESSIONAL_FEES
+  EDUCATION
+  INSURANCE
+  BANK_FEES
+  PHONE
+  OTHER
+}
+
+enum MarketingPlatform {
+  META_ADS
+  GOOGLE_ADS
+  LINKEDIN_ADS
+  TIKTOK_ADS
+  SPONSORSHIP
+  PRINT
+  OTHER
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique @map("invoice_number")
+  customerId    String        @map("customer_id")
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  jobId         String?       @unique @map("job_id")
+  job           Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  invoiceDate   DateTime      @default(now()) @map("invoice_date")
+  dueDate       DateTime?     @map("due_date")
+  description   String
+  quantity      Decimal       @default(1) @db.Decimal(10, 2)
+  unitPrice     Decimal       @map("unit_price") @db.Decimal(10, 2)
+  subtotal      Decimal       @db.Decimal(10, 2)
+  discount      Decimal       @default(0) @db.Decimal(10, 2)
+  taxLabel      String        @default("No Tax") @map("tax_label")
+  taxRate       Decimal       @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount     Decimal       @default(0) @map("tax_amount") @db.Decimal(10, 2)
+  total         Decimal       @db.Decimal(10, 2)
+  notes         String?
+  status        InvoiceStatus @default(DRAFT)
+  archivedAt    DateTime?     @map("archived_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  payments      Payment[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([invoiceDate])
+  @@map("invoices")
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  invoiceId       String        @map("invoice_id")
+  invoice         Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  customerId      String        @map("customer_id")
+  customer        Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  paymentDate     DateTime      @default(now()) @map("payment_date")
+  amount          Decimal       @db.Decimal(10, 2)
+  method          PaymentMethod
+  referenceNumber String?       @map("reference_number")
+  notes           String?
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  @@index([invoiceId])
+  @@index([customerId])
+  @@index([paymentDate])
+  @@map("payments")
+}
+
+model Expense {
+  id              String          @id @default(cuid())
+  businessId      String          @map("business_id")
+  business        Business        @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  date            DateTime
+  vendor          String?
+  category        ExpenseCategory
+  description     String?
+  amountBeforeTax Decimal         @map("amount_before_tax") @db.Decimal(10, 2)
+  taxPaid         Decimal         @default(0) @map("tax_paid") @db.Decimal(10, 2)
+  total           Decimal         @db.Decimal(10, 2)
+  paymentMethod   PaymentMethod?  @map("payment_method")
+  receiptUrl      String?         @map("receipt_url")
+  notes           String?
+  archivedAt      DateTime?       @map("archived_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@index([date])
+  @@index([businessId])
+  @@map("expenses")
+}
+
+model MarketingSpend {
+  id           String            @id @default(cuid())
+  businessId   String            @map("business_id")
+  business     Business          @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  date         DateTime
+  platform     MarketingPlatform
+  campaignName String?           @map("campaign_name")
+  amount       Decimal           @db.Decimal(10, 2)
+  notes        String?
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  @@index([platform])
+  @@index([date])
+  @@index([businessId])
+  @@map("marketing_spend")
+}
+
+model BusinessSettings {
+  id                   String   @id @default(cuid())
+  businessId           String   @unique @map("business_id")
+  business             Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessName         String   @default("Pure Marketing") @map("business_name")
+  logoUrl              String?  @map("logo_url")
+  phone                String?
+  email                String?
+  website              String?
+  address              String?
+  city                 String?
+  province             String?  @default("Ontario")
+  postalCode           String?  @map("postal_code")
+  taxNumber            String?  @map("tax_number")
+  defaultTaxLabel      String   @default("13% HST") @map("default_tax_label")
+  defaultTaxRate       Decimal  @default(13) @map("default_tax_rate") @db.Decimal(5, 2)
+  invoiceFooterMessage String?  @map("invoice_footer_message")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("business_settings")
+}
+
+model ServiceReminderInterval {
+  id         String   @id @default(cuid())
+  businessId String   @map("business_id")
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  service    String
+  months     Int
+
+  @@unique([businessId, service])
+  @@map("service_reminder_intervals")
+}
+
+// Configurable pricing inputs for the Job Estimator (one row per service).
+// Every number starts at 0 in the seed — nothing here is a guessed/assumed
+// dollar figure, it's the owner's own rates entered in Settings. The
+// estimate formula is: max(quantity * ratePerUnit + flatFee, minimumPrice).
+model PricingRate {
+  id           String   @id @default(cuid())
+  businessId   String   @map("business_id")
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  service      String
+  unitLabel    String   @default("unit") @map("unit_label")
+  ratePerUnit  Decimal  @default(0) @map("rate_per_unit") @db.Decimal(10, 2)
+  flatFee      Decimal  @default(0) @map("flat_fee") @db.Decimal(10, 2)
+  minimumPrice Decimal  @default(0) @map("minimum_price") @db.Decimal(10, 2)
+  notes        String?
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // When a service has tiers (e.g. "Bungalow" vs "2-Storey" pricing, or
+  // "Aluminum" vs "Stainless Steel" material pricing), the Estimator shows
+  // a tier picker instead of using the flat fields above directly — each
+  // tier has its own copy of the same quantity*rate+flatFee/minimum
+  // formula. A service with no tiers behaves exactly as before.
+  tiers PricingTier[]
+
+  @@unique([businessId, service])
+  @@map("pricing_rates")
+}
+
+model PricingTier {
+  id            String      @id @default(cuid())
+  pricingRateId String      @map("pricing_rate_id")
+  pricingRate   PricingRate @relation(fields: [pricingRateId], references: [id], onDelete: Cascade)
+  label         String
+  ratePerUnit   Decimal     @default(0) @map("rate_per_unit") @db.Decimal(10, 2)
+  flatFee       Decimal     @default(0) @map("flat_fee") @db.Decimal(10, 2)
+  minimumPrice  Decimal     @default(0) @map("minimum_price") @db.Decimal(10, 2)
+  sortOrder     Int         @default(0) @map("sort_order")
+
+  @@index([pricingRateId])
+  @@map("pricing_tiers")
+}
