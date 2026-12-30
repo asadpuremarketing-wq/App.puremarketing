@@ -14,6 +14,9 @@ const TITLES: { prefix: string; label: string }[] = [
   { prefix: "/expenses", label: "Expenses" },
   { prefix: "/marketing", label: "Marketing" },
   { prefix: "/reports", label: "Reports" },
+  { prefix: "/banking", label: "Banking" },
+  { prefix: "/finances", label: "Finances" },
+  { prefix: "/estimator", label: "Estimator" },
   { prefix: "/settings", label: "Settings" },
 ];
 

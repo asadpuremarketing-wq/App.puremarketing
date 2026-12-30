@@ -22,7 +22,7 @@ export default async function PrivateLayout({ children }: { children: React.Reac
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <Sidebar />
+      <Sidebar isOwner={session.user.role === "OWNER"} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-ink-900/10 bg-white/80 px-6 backdrop-blur-sm md:flex">
           <PageHeader />

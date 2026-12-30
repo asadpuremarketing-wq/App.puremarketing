@@ -7,12 +7,18 @@ import { getBusinessSettings, serializeBusinessSettings } from "@/lib/settings";
 import { serializePricingRate } from "@/lib/pricing";
 import { prisma } from "@/lib/prisma";
 import { getActiveBusiness } from "@/lib/businesses";
+import FinanceSettingsForm from "@/components/settings/FinanceSettingsForm";
+import { isOwner } from "@/lib/banking/access";
+import { HISTORY_OPTIONS } from "@/lib/banking/config";
+import { getFinanceSettings, serializeFinanceSettings } from "@/lib/banking/settings";
 
 export default async function SettingsPage() {
   const session = await auth();
   const user = session?.user;
   const canEditBusiness = user?.role === "OWNER" || user?.role === "ADMIN";
   const activeBusiness = await getActiveBusiness();
+  const owner = await isOwner();
+  const financeSettings = owner ? serializeFinanceSettings(await getFinanceSettings()) : null;
 
   return (
     <div>
@@ -52,6 +58,16 @@ export default async function SettingsPage() {
           <h2 className="mb-5 text-base font-bold text-ink-900">Change Password</h2>
           <ChangePasswordForm />
         </div>
+
+        {financeSettings && (
+          <div className="rounded-2xl border border-ink-900/10 bg-white p-6 shadow-sm lg:col-span-2">
+            <h2 className="mb-1 text-base font-bold text-ink-900">Finance &amp; HST</h2>
+            <p className="mb-5 text-sm text-ink-900/60">
+              Shared by both brands (one sole proprietorship). Used by Finances and the bank review inbox. Only you can see this.
+            </p>
+            <FinanceSettingsForm settings={financeSettings} historyOptions={HISTORY_OPTIONS.map((o) => ({ days: o.days, label: o.label }))} />
+          </div>
+        )}
 
         {!activeBusiness ? (
           <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-6 text-center lg:col-span-2">

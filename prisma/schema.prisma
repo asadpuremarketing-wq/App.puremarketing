@@ -47,6 +47,8 @@ model Business {
   marketingSpend    MarketingSpend[]
   pricingRates      PricingRate[]
   serviceIntervals  ServiceReminderInterval[]
+  bankAccounts      BankAccount[]
+  bankTransactions  BankTransaction[]
   settings          BusinessSettings?
 
   @@map("businesses")
@@ -287,6 +289,8 @@ model Payment {
   notes           String?
   createdAt       DateTime      @default(now()) @map("created_at")
 
+  bankTransaction BankTransaction?
+
   @@index([invoiceId])
   @@index([customerId])
   @@index([paymentDate])
@@ -306,10 +310,14 @@ model Expense {
   total           Decimal         @db.Decimal(10, 2)
   paymentMethod   PaymentMethod?  @map("payment_method")
   receiptUrl      String?         @map("receipt_url")
+  // True when created by approving a bank transaction (Banking > Review).
+  bankImported    Boolean         @default(false) @map("bank_imported")
   notes           String?
   archivedAt      DateTime?       @map("archived_at")
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  bankTransaction BankTransaction?
 
   @@index([category])
   @@index([date])
@@ -406,4 +414,196 @@ model PricingTier {
 
   @@index([pricingRateId])
   @@map("pricing_tiers")
+}
+
+// ---------------------------------------------------------------------------
+// Banking (Plaid). Owner-only. Access tokens are stored AES-256-GCM encrypted
+// (see src/lib/banking/crypto.ts) and never leave the server.
+// ---------------------------------------------------------------------------
+
+enum BankItemStatus {
+  ACTIVE
+  NEEDS_REAUTH
+  ERROR
+  DISCONNECTED
+}
+
+enum AccountUsage {
+  BUSINESS
+  PERSONAL
+  MIXED
+}
+
+enum TxnUsage {
+  BUSINESS
+  PERSONAL
+  UNASSIGNED
+}
+
+enum TxnKind {
+  INCOME
+  EXPENSE
+  TRANSFER
+  OTHER
+}
+
+enum ReviewStatus {
+  NEEDS_REVIEW
+  APPROVED
+  EXCLUDED
+}
+
+enum HstFilingFrequency {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+enum HstMethod {
+  REGULAR
+  QUICK
+}
+
+// One Plaid "Item" = one login at one institution (it can hold several accounts).
+model BankConnection {
+  id              String         @id @default(cuid())
+  plaidItemId     String         @unique @map("plaid_item_id")
+  accessTokenEnc  String         @map("access_token_enc")
+  institutionId   String?        @map("institution_id")
+  institutionName String         @map("institution_name")
+  environment     String         @default("sandbox")
+  status          BankItemStatus @default(ACTIVE)
+  errorCode       String?        @map("error_code")
+  errorMessage    String?        @map("error_message")
+  syncCursor      String?        @map("sync_cursor")
+  historyDays     Int            @default(90) @map("history_days")
+  lastSyncedAt    DateTime?      @map("last_synced_at")
+  lastWebhookAt   DateTime?      @map("last_webhook_at")
+  consentExpiresAt DateTime?     @map("consent_expires_at")
+  disconnectedAt  DateTime?      @map("disconnected_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  accounts BankAccount[]
+
+  @@map("bank_connections")
+}
+
+model BankAccount {
+  id               String         @id @default(cuid())
+  connectionId     String         @map("connection_id")
+  connection       BankConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  plaidAccountId   String         @unique @map("plaid_account_id")
+  name             String
+  officialName     String?        @map("official_name")
+  nickname         String?
+  mask             String?
+  type             String
+  subtype          String?
+  usage            AccountUsage   @default(BUSINESS)
+  // Default brand for this account's transactions (null = decide per transaction).
+  businessId       String?        @map("business_id")
+  business         Business?      @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  currentBalance   Decimal?       @map("current_balance") @db.Decimal(14, 2)
+  availableBalance Decimal?       @map("available_balance") @db.Decimal(14, 2)
+  creditLimit      Decimal?       @map("credit_limit") @db.Decimal(14, 2)
+  currency         String         @default("CAD")
+  balanceUpdatedAt DateTime?      @map("balance_updated_at")
+  closedAt         DateTime?      @map("closed_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  transactions BankTransaction[]
+
+  @@index([connectionId])
+  @@map("bank_accounts")
+}
+
+model BankTransaction {
+  id                  String       @id @default(cuid())
+  accountId           String       @map("account_id")
+  account             BankAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  plaidTransactionId  String       @unique @map("plaid_transaction_id")
+  // Set on a posted transaction that replaced a pending one, so review
+  // decisions carry over instead of creating a second entry.
+  pendingTransactionId String?     @map("pending_transaction_id")
+  date                DateTime
+  authorizedDate      DateTime?    @map("authorized_date")
+  name                String
+  merchantName        String?      @map("merchant_name")
+  // Normalized merchant name, used to reuse your last decision for the same merchant.
+  merchantKey         String?      @map("merchant_key")
+  // Signed in the app's convention: positive = money in, negative = money out.
+  amount              Decimal      @db.Decimal(14, 2)
+  currency            String       @default("CAD")
+  pending             Boolean      @default(false)
+  plaidCategory       String?      @map("plaid_category")
+  plaidCategoryDetail String?      @map("plaid_category_detail")
+  paymentChannel      String?      @map("payment_channel")
+
+  kind            TxnKind      @default(OTHER)
+  usage           TxnUsage     @default(UNASSIGNED)
+  businessId      String?      @map("business_id")
+  business        Business?    @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  expenseCategory ExpenseCategory? @map("expense_category")
+  // HST portion of the amount (positive number), used for ITCs / HST collected.
+  hstAmount       Decimal      @default(0) @map("hst_amount") @db.Decimal(14, 2)
+  reviewStatus    ReviewStatus @default(NEEDS_REVIEW) @map("review_status")
+  reviewedAt      DateTime?    @map("reviewed_at")
+  autoReason      String?      @map("auto_reason")
+  notes           String?
+
+  // Links that prevent double counting against manually recorded entries.
+  matchedPaymentId String?  @unique @map("matched_payment_id")
+  matchedPayment   Payment? @relation(fields: [matchedPaymentId], references: [id], onDelete: SetNull)
+  matchedExpenseId String?  @unique @map("matched_expense_id")
+  matchedExpense   Expense? @relation(fields: [matchedExpenseId], references: [id], onDelete: SetNull)
+  // Both legs of an internal transfer point at each other.
+  transferPairId   String?  @unique @map("transfer_pair_id")
+  transferPair     BankTransaction? @relation("TransferPair", fields: [transferPairId], references: [id], onDelete: SetNull)
+  transferPairOf   BankTransaction? @relation("TransferPair")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([accountId, date])
+  @@index([reviewStatus])
+  @@index([date])
+  @@index([businessId])
+  @@index([pendingTransactionId])
+  @@index([merchantKey])
+  @@map("bank_transactions")
+}
+
+// Single row (id = "default"). HST and fiscal-year settings for the sole
+// proprietorship that owns both brands.
+model FinanceSettings {
+  id                   String             @id @default("default")
+  hstRegistered        Boolean            @default(false) @map("hst_registered")
+  hstNumber            String?            @map("hst_number")
+  hstFilingFrequency   HstFilingFrequency @default(QUARTERLY) @map("hst_filing_frequency")
+  hstMethod            HstMethod          @default(REGULAR) @map("hst_method")
+  hstRate              Decimal            @default(13) @map("hst_rate") @db.Decimal(5, 2)
+  quickMethodRate      Decimal            @default(8.8) @map("quick_method_rate") @db.Decimal(5, 2)
+  fiscalYearStartMonth Int                @default(1) @map("fiscal_year_start_month")
+  fiscalYearStartDay   Int                @default(1) @map("fiscal_year_start_day")
+  defaultHistoryDays   Int                @default(90) @map("default_history_days")
+  // Live (production) Plaid connections ever created; protects the free trial allowance.
+  liveConnectionsCreated Int                @default(0) @map("live_connections_created")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  @@map("finance_settings")
+}
+
+model BankWebhookEvent {
+  id          String   @id @default(cuid())
+  webhookType String   @map("webhook_type")
+  webhookCode String   @map("webhook_code")
+  plaidItemId String?  @map("plaid_item_id")
+  verified    Boolean  @default(false)
+  error       String?
+  receivedAt  DateTime @default(now()) @map("received_at")
+
+  @@index([receivedAt])
+  @@map("bank_webhook_events")
 }

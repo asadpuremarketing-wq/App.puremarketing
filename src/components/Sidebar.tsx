@@ -5,7 +5,9 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-const navItems = [
+type NavItem = { href: string; label: string; ready: boolean; icon: string; ownerOnly?: boolean };
+
+const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", ready: true, icon: "grid" },
   { href: "/customers", label: "Clients", ready: true, icon: "users" },
   { href: "/leads", label: "Leads", ready: true, icon: "target" },
@@ -16,8 +18,10 @@ const navItems = [
   { href: "/expenses", label: "Expenses", ready: true, icon: "receipt" },
   { href: "/marketing", label: "Marketing", ready: true, icon: "megaphone" },
   { href: "/reports", label: "Reports", ready: true, icon: "chart" },
+  { href: "/banking", label: "Banking", ready: true, icon: "bank", ownerOnly: true },
+  { href: "/finances", label: "Finances", ready: true, icon: "finance", ownerOnly: true },
   { href: "/settings", label: "Settings", ready: true, icon: "settings" },
-] as const;
+];
 
 const icons: Record<string, string> = {
   grid: "M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z",
@@ -32,6 +36,8 @@ const icons: Record<string, string> = {
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 12h2m12 0h2M12 4v2m0 12v2m-5.7-13.7 1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4M6.3 17.7l-1.4 1.4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   calculator: "M6 3h12v18H6V3zm2 4h8M8 11h2m3 0h2M8 14h2m3 0h2M8 17h2m3 0h2",
+  bank: "M3 10l9-6 9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18",
+  finance: "M12 3v18m4-14H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7",
 };
 
 // The 4 screens worth a one-tap reach on a phone; everything else lives
@@ -43,13 +49,14 @@ const bottomTabItems = [
   { href: "/expenses", label: "Expenses", icon: "receipt" },
 ] as const;
 
-export default function Sidebar() {
+// Banking and Finances only appear for the owner (pages and APIs also check).
+export default function Sidebar({ isOwner = false }: { isOwner?: boolean }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const NavList = (
     <nav className="flex flex-1 flex-col gap-1 px-3">
-      {navItems.map((item) => {
+      {navItems.filter((item) => isOwner || !item.ownerOnly).map((item) => {
         const active = pathname === item.href || pathname?.startsWith(item.href + "/");
         return (
           <Link
