@@ -5,14 +5,10 @@ import { auth } from "@/auth";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
 const MAX_SIZE = 4 * 1024 * 1024; // stay under Vercel's serverless request body limit
 
-// Server-side upload: the browser sends the file to this route (instead of
-// going directly to Vercel Blob with a client token), and the server
-// uploads it using OIDC-based auth via the "pure-marketing-app-blob"
-// public store (env vars prefixed BLOB2_, named for historical reasons
-// after the original blob store's client-token flow broke). Client
-// uploads previously failed with "Cannot get token from authorization
-// header or cookie" at Vercel's blob API on every store tried, so this
-// route uses the working OIDC path instead.
+// Server-side upload: the browser sends the file to this route, and the
+// server uploads it to the project's connected Vercel Blob store (auth comes
+// from the BLOB_READ_WRITE_TOKEN env var Vercel adds when the store is
+// connected). Files get a random suffix so their URLs can't be guessed.
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) {
@@ -41,7 +37,6 @@ export async function POST(request: Request) {
     const blob = await put(file.name, file, {
       access: "public",
       addRandomSuffix: true,
-      storeId: process.env.BLOB2_STORE_ID,
     });
 
     return NextResponse.json({ url: blob.url });
